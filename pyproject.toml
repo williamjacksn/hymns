@@ -7,7 +7,7 @@ name = "hymns"
 version = "2026.10.0"
 description = "Compile a single PDF containing all the hymns in the collection \"Hymns for Home and Church\""
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = [
     "httpx>=0.29.0",
     "pymupdf>=1.28.2,<2.0",
