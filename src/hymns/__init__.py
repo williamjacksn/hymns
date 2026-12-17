@@ -9,6 +9,7 @@ import pymupdf
 import qrcode.image.pure
 
 from . import data
+from .data.base import Hymn
 
 revision = importlib.metadata.version("hymns")
 pkg_meta = importlib.metadata.metadata("hymns")
@@ -128,7 +129,8 @@ def build_pdf(language: str, paper_size: str) -> None:
 
     page.insert_image(qr_rect, stream=get_qr(src_repo))
 
-    # hymn pages
+    # Prepare hymn PDFs and extract their names for the table of contents.
+    hymn_pdfs: list[tuple[Hymn, pathlib.Path]] = []
     for hymn in doc_data.hymns:
         cache_target = pathlib.Path(
             f".local/cache/{doc_data.lang}/{hymn.number}.pdf"
@@ -142,6 +144,132 @@ def build_pdf(language: str, paper_size: str) -> None:
             response = httpx.get(url)
             cache_target.parent.mkdir(parents=True, exist_ok=True)
             cache_target.write_bytes(response.content)
+        doc = pymupdf.Document(cache_target)
+        hymn.name = hymn.extract_name(doc)
+        doc.close()
+        hymn_pdfs.append((hymn, cache_target))
+
+    def hymn_sort_key(hymn: Hymn) -> str:
+        return "".join(
+            character for character in hymn.name.casefold() if character.isalnum()
+        )
+
+    sabbath_hymns = sorted(
+        (hymn for hymn in doc_data.hymns if 1001 <= hymn.number <= 1078),
+        key=hymn_sort_key,
+    )
+    easter_hymns = sorted(
+        (hymn for hymn in doc_data.hymns if 1201 <= hymn.number <= 1212),
+        key=hymn_sort_key,
+    )
+    contents_line_height = 14
+    contents_top = page_height * 0.08
+    contents_section_heading_space = 22
+    contents_section_font_size = 16
+    contents_section_gap = 8
+    contents_font_size = 12
+    contents_font = pymupdf.Font("tiro")
+    section_font = pymupdf.Font("tiit")
+    entry_descender = -contents_font.descender * contents_font_size
+    contents_bottom = page_height * 0.05
+    contents_last_baseline = page_height - contents_bottom - entry_descender
+
+    def contents_rows_that_fit(first_baseline: float) -> int:
+        return max(
+            0,
+            int((contents_last_baseline - first_baseline) // contents_line_height) + 1,
+        )
+
+    contents_pages: list[list[tuple[str, list[Hymn]]]] = []
+    remaining_sabbath = sabbath_hymns
+    remaining_easter = easter_hymns
+    while remaining_sabbath:
+        first_baseline = contents_top + contents_section_heading_space
+        rows = contents_rows_that_fit(first_baseline)
+        if not rows:
+            raise ValueError("Contents entries do not fit on the page")
+        hymns = remaining_sabbath[:rows]
+        remaining_sabbath = remaining_sabbath[len(hymns) :]
+        sections = [(doc_data.sabbath_section_title, hymns)]
+        if not remaining_sabbath and remaining_easter:
+            easter_baseline = (
+                first_baseline
+                + len(hymns) * contents_line_height
+                + contents_section_gap
+                + contents_section_heading_space
+            )
+            if len(remaining_easter) <= contents_rows_that_fit(easter_baseline):
+                sections.append(
+                    (doc_data.easter_christmas_section_title, remaining_easter)
+                )
+                remaining_easter = []
+        contents_pages.append(sections)
+
+    while remaining_easter:
+        first_baseline = contents_top + contents_section_heading_space
+        rows = contents_rows_that_fit(first_baseline)
+        if not rows:
+            raise ValueError("Contents entries do not fit on the page")
+        hymns = remaining_easter[:rows]
+        contents_pages.append([(doc_data.easter_christmas_section_title, hymns)])
+        remaining_easter = remaining_easter[len(hymns) :]
+
+    for sections in contents_pages:
+        page = final.new_page(width=page_width, height=page_height)
+        baseline = contents_top
+        for section_title, hymns in sections:
+            section_width = section_font.text_length(
+                section_title, fontsize=contents_section_font_size
+            )
+            page.insert_text(
+                ((page_width - section_width) / 2, baseline),
+                section_title,
+                fontsize=contents_section_font_size,
+                fontname="times-italic",
+            )
+            baseline += contents_section_heading_space
+            for hymn in hymns:
+                number = str(hymn.number)
+                hymn_title = hymn.name.replace("\u2019", "'")
+                number_width = contents_font.text_length(
+                    number, fontsize=contents_font_size
+                )
+                number_x = page_width * 0.9 - number_width
+                title_x = page_width * 0.1
+                title_width = contents_font.text_length(
+                    hymn_title, fontsize=contents_font_size
+                )
+                page.insert_text(
+                    (title_x, baseline),
+                    hymn_title,
+                    fontsize=contents_font_size,
+                    fontname=font,
+                )
+                dot_width = contents_font.text_length(".", fontsize=contents_font_size)
+                dot_start = title_x + title_width + 4
+                dot_end = number_x - 4
+                dot_count = max(0, int((dot_end - dot_start) // dot_width))
+                if dot_count:
+                    page.insert_text(
+                        (dot_start, baseline),
+                        "." * dot_count,
+                        fontsize=contents_font_size,
+                        fontname=font,
+                    )
+                page.insert_text(
+                    (number_x, baseline),
+                    number,
+                    fontsize=contents_font_size,
+                    fontname=font,
+                )
+                baseline += contents_line_height
+            baseline += contents_section_gap
+
+    if len(contents_pages) % 2:
+        final.new_page(width=page_width, height=page_height)
+
+    # hymn pages
+    for hymn, cache_target in hymn_pdfs:
         doc = pymupdf.Document(cache_target)
         if hymn.blank_before:
             final.new_page(width=page_width, height=page_height)

@@ -370,4 +370,6 @@ doc_data = DocData(
     hymn_link_text="Scannez ce code pour accéder à ces hymnes numériquement",
     rev_text="Révision",
     lang="fra",
+    sabbath_section_title="Sabbat et jour de semaine",
+    easter_christmas_section_title="Pâques et Noël",
 )

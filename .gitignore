@@ -1,0 +1,6 @@
+# generated files
+**/*.pdf
+
+# caches
+.local
+**/__pycache__

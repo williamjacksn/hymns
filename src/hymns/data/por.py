@@ -368,4 +368,6 @@ doc_data = DocData(
     hymn_link_text="Digitalize este código para acessar esses hinos digitalmente",
     rev_text="Revisão",
     lang="por",
+    sabbath_section_title="Dia do Senhor e dias da semana",
+    easter_christmas_section_title="Páscoa e Natal",
 )

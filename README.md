@@ -22,7 +22,8 @@ This will perform the following actions:
 2. Add hymn numbers to the first page of each hymn, in the correct corner.
 3. Arrange all hymns into a single PDF file.
 4. Add blank pages if necessary to keep two-page hymns in a single spread.
-5. Write the combined PDF file to `hymns-eng-letter.pdf` in the current directory. If
+5. Add a table of contents listing hymns alphabetically by name and hymn number.
+6. Write the combined PDF file to `hymns-eng-letter.pdf` in the current directory. If
    `hymns-eng-letter.pdf` already exists, it will be overwritten.
 
 The resulting PDF is designed to be printed double-sided.

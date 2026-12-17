@@ -1,5 +1,7 @@
 import dataclasses
 
+import pymupdf
+
 h = "https://assets.churchofjesuschrist.org"
 
 
@@ -30,10 +32,38 @@ class Hymn:
     blank_before: bool = False
     excluded_pages: list[int] = dataclasses.field(default_factory=list)
     offsets: dict[str, tuple[float, float]] = dataclasses.field(default_factory=dict)
+    name: str = ""
 
     @property
     def pdf_url(self) -> str:
         return f"{h}/{self.asset_path}"
+
+    def extract_name(self, pdf: pymupdf.Document) -> str:
+        page = pdf[0]
+        candidates: list[tuple[float, str]] = []
+        for block in page.get_text("dict")["blocks"]:
+            for line in block.get("lines", []):
+                spans = line["spans"]
+                text = "".join(span["text"] for span in spans).strip()
+                if any(
+                    span["size"] >= 12
+                    and any(character.isalpha() for character in span["text"])
+                    for span in spans
+                ) and any(
+                    len(
+                        {
+                            character.casefold()
+                            for character in word
+                            if character.isalpha()
+                        }
+                    )
+                    > 1
+                    for word in text.split()
+                ):
+                    candidates.append((max(span["size"] for span in spans), text))
+        if not candidates:
+            raise ValueError(f"Unable to extract name for hymn {self.number}")
+        return max(candidates, key=lambda candidate: candidate[0])[1]
 
     def x(self, paper_size: str = "letter") -> float:
         if paper_size in self.offsets:
@@ -56,6 +86,8 @@ class DocData:
     hymn_link_text: str = "Scan this code to access these hymns digitally"
     rev_text: str = "Revision"
     lang: str = "eng"
+    sabbath_section_title: str = "Sabbath and Weekday"
+    easter_christmas_section_title: str = "Easter and Christmas"
 
     @property
     def hymns_homepage(self) -> str:
