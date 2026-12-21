@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "uv_build"
-requires = ["uv-build>=0.13.10,<0.14.0"]
+requires = ["uv-build>=0.14.0,<0.15.0"]
 
 [project]
 name = "hymns"
@@ -12,7 +12,7 @@ dependencies = [
     "httpx>=0.29.0",
     "pymupdf>=1.28.2,<2.0",
     "pypng>=0.20220715.0",
-    "qrcode>=8.2",
+    "qrcode>=8.3.1",
 ]
 
 [project.urls]
@@ -25,9 +25,9 @@ hymns = "hymns:main"
 
 [dependency-groups]
 dev = [
-    "ruff>=0.17.6",
-    "ty>=0.0.114",
-    "uv-build>=0.13.10",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+    "uv-build>=0.14.0",
 ]
 
 [tool.ruff.lint]
